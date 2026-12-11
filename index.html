@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transport & Consignment Management System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans Devanagari for Nepali script ('चलानी', 'बिल') -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Smooth reveal animation for conditionally unlocked fields */
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .reveal-animate {
+      animation: fadeSlideIn 0.25s ease-out forwards;
+    }
+
+    /* Custom scrollbar for wide tables on smaller viewports */
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* Print Styles: Only show the specially arranged manifest sheet cleanly on A4 */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-modal-overlay,
+      #print-sheet-area,
+      #print-sheet-area * {
+        visibility: visible;
+      }
+      #print-modal-overlay {
+        position: absolute !important;
+        inset: 0 !important;
+        background: white !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      #print-modal-container {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 p-2.5 rounded-xl shadow-inner">
+            <i class="fa-solid fa-truck-fast text-xl text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">TransLogix Manifest Pro</h1>
+            <p class="text-xs text-slate-400">Consignment, Chalani &amp; Bill Dispatch System</p>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex flex-wrap items-center gap-2 bg-slate-800/80 p-1.5 rounded-xl border border-slate-700">
+          <button onclick="switchTab('entry')" id="tab-btn-entry"
+            class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all bg-indigo-600 text-white shadow">
+            <i class="fa-solid fa-file-circle-plus"></i>
+            <span>Consignment Entry</span>
+          </button>
+
+          <button onclick="switchTab('saved')" id="tab-btn-saved"
+            class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/60">
+            <i class="fa-solid fa-folder-open"></i>
+            <span>Saved Manifests</span>
+            <span id="saved-count-badge" class="bg-slate-700 text-indigo-300 text-xs px-2 py-0.5 rounded-full font-semibold">0</span>
+          </button>
+
+          <button onclick="switchTab('master')" id="tab-btn-master"
+            class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/60">
+            <i class="fa-solid fa-address-book"></i>
+            <span>PAN &amp; Driver Directory</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 no-print">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: CONSIGNMENT ENTRY (NEW / EDIT MANIFEST)                        -->
+    <!-- ===================================================================== -->
+    <section id="view-entry" class="space-y-6">
+
+      <!-- Edit Mode Indicator Banner (Hidden by default) -->
+      <div id="edit-mode-banner" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="bg-amber-100 text-amber-700 p-2 rounded-lg">
+            <i class="fa-solid fa-pen-to-square text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-amber-900 text-sm sm:text-base">Editing Saved Manifest: <span id="editing-manifest-label" class="underline"></span></h3>
+            <p class="text-xs text-amber-700">Make any corrections below and click "Update Saved Manifest" to save changes.</p>
+          </div>
+        </div>
+        <button onclick="cancelEditMode()" class="px-3.5 py-2 bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 rounded-lg text-xs font-semibold transition self-start sm:self-auto">
+          <i class="fa-solid fa-xmark mr-1"></i> Cancel Edit &amp; Start New
+        </button>
+      </div>
+
+      <!-- UPPER BLOCK: VEHICLE, DRIVER & DEPARTURE DETAILS -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-800 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="bg-indigo-500 text-white text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-wider">Upper Block</span>
+            <h2 class="font-semibold text-base sm:text-lg">Vehicle, Driver &amp; Departure Information</h2>
+          </div>
+          <button type="button" onclick="openQuickMasterModal('driver')" class="text-xs bg-slate-700 hover:bg-slate-600 text-indigo-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> Register New Driver/Vehicle
+          </button>
+        </div>
+
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Helper bar showing available sample/saved contact numbers for quick lookup -->
+          <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-indigo-900">
+              <i class="fa-solid fa-circle-info text-indigo-600"></i>
+              <span><strong>Security Lookup:</strong> Driver Name &amp; Vehicle Number remain hidden until a registered <strong>Contact Number</strong> is entered.</span>
+            </div>
+            <div id="quick-contacts-hint" class="flex flex-wrap items-center gap-1.5 text-slate-600">
+              <!-- Populated dynamically with clickable sample contact pills -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <!-- 1. Contact Number Input -->
+            <div>
+              <label for="entry-contact" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Contact Number <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-phone"></i>
+                </span>
+                <input type="text" id="entry-contact" oninput="handleContactLookup(this.value)"
+                  placeholder="Enter registered phone..."
+                  class="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition" />
+                <span id="contact-status-icon" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                  <i class="fa-solid fa-lock text-xs"></i>
+                </span>
+              </div>
+              <p id="contact-feedback" class="text-xs mt-1 text-slate-500">Enter exact saved contact number to unlock driver details.</p>
+            </div>
+
+            <!-- 2. Driver Name (Hidden until valid Contact Number is entered) -->
+            <div id="driver-name-wrapper" class="hidden reveal-animate">
+              <label for="entry-driver-name" class="block text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1.5">
+                <i class="fa-solid fa-check-circle mr-1"></i> Driver Name
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-emerald-600">
+                  <i class="fa-solid fa-id-card"></i>
+                </span>
+                <input type="text" id="entry-driver-name" readonly
+                  class="w-full pl-10 pr-3 py-2.5 bg-emerald-50/70 border border-emerald-300 text-emerald-950 font-semibold rounded-xl text-sm cursor-not-allowed" />
+              </div>
+              <p class="text-[11px] text-emerald-600 mt-1">Verified from Driver Directory</p>
+            </div>
+
+            <!-- 3. Vehicle Number (Hidden until valid Contact Number is entered) -->
+            <div id="vehicle-no-wrapper" class="hidden reveal-animate">
+              <label for="entry-vehicle-no" class="block text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1.5">
+                <i class="fa-solid fa-check-circle mr-1"></i> Vehicle Number
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-emerald-600">
+                  <i class="fa-solid fa-truck"></i>
+                </span>
+                <input type="text" id="entry-vehicle-no" readonly
+                  class="w-full pl-10 pr-3 py-2.5 bg-emerald-50/70 border border-emerald-300 text-emerald-950 font-bold uppercase rounded-xl text-sm cursor-not-allowed" />
+              </div>
+              <p class="text-[11px] text-emerald-600 mt-1">Matched Vehicle Plate</p>
+            </div>
+
+            <!-- Placeholder Locked Indicator when contact not yet verified -->
+            <div id="driver-locked-placeholder" class="lg:col-span-2 flex items-center justify-center border-2 border-dashed border-slate-200 rounded-xl p-3 bg-slate-50/60 text-slate-400 text-xs text-center">
+              <div>
+                <i class="fa-solid fa-shield-halved text-lg mb-1 block text-slate-300"></i>
+                Driver Name &amp; Vehicle Number will appear here once a valid Contact Number is entered.
+              </div>
+            </div>
+
+            <!-- 4. Departure Location -->
+            <div>
+              <label for="entry-departure" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Departure Location <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-location-dot"></i>
+                </span>
+                <input type="text" id="entry-departure" placeholder="e.g., Birgunj Dry Port"
+                  class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition" />
+              </div>
+              <p class="text-xs mt-1 text-slate-500">Origin / Dispatch point</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOWER BLOCK: CONSIGNMENTS LIST (DYNAMIC ITEMS) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-800 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-wider">Lower Block</span>
+            <h2 class="font-semibold text-base sm:text-lg">Consignment Items (चलानी / बिल)</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openQuickMasterModal('pan')" class="text-xs bg-slate-700 hover:bg-slate-600 text-emerald-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-id-badge"></i> Add New PAN &amp; Party
+            </button>
+          </div>
+        </div>
+
+        <!-- PAN Hint Bar -->
+        <div class="bg-slate-50 border-b border-slate-200 px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-600">
+            <i class="fa-solid fa-key text-indigo-500 mr-1"></i>
+            <strong>PAN Verification:</strong> Sender's &amp; Receiver's Names appear automatically only after entering a saved PAN number.
+          </span>
+          <div id="quick-pans-hint" class="flex flex-wrap items-center gap-1.5 text-slate-600">
+            <!-- Populated dynamically with saved PAN badges -->
+          </div>
+        </div>
+
+        <!-- Consignment Cards / Rows Container -->
+        <div id="consignment-rows-container" class="p-5 space-y-4">
+          <!-- Dynamic consignment item cards rendered by JS -->
+        </div>
+
+        <!-- Lower Block Footer Actions -->
+        <div class="bg-slate-50 border-t border-slate-200 px-5 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          <button type="button" onclick="addConsignmentRow()"
+            class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold rounded-xl text-sm transition shadow-sm">
+            <i class="fa-solid fa-plus-circle text-base"></i>
+            <span>Add More Consignment</span>
+          </button>
+
+          <div class="flex flex-wrap items-center justify-end gap-4">
+            <div class="text-right text-xs text-slate-600">
+              <div>Total Items: <strong id="summary-total-items" class="text-slate-900 text-sm">1</strong></div>
+              <div>Total Amount: <strong id="summary-total-amount" class="text-indigo-700 text-sm">Rs. 0.00</strong></div>
+            </div>
+
+            <button type="button" onclick="saveCurrentManifest()" id="save-manifest-btn"
+              class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition shadow-md">
+              <i class="fa-solid fa-floppy-disk text-base"></i>
+              <span id="save-manifest-btn-text">Save All Consignments</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: SAVED MANIFESTS / CONSIGNMENTS LIST                            -->
+    <!-- ===================================================================== -->
+    <section id="view-saved" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Saved Consignment Manifests</h2>
+          <p class="text-sm text-slate-500">Manage trip status (Running / Delivered), edit saved entries for mistake clearance, or open the formatted sheet to print.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-status" onchange="renderSavedManifests()"
+            class="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">All Statuses</option>
+            <option value="Running">Running Only</option>
+            <option value="Delivered">Delivered Only</option>
+          </select>
+
+          <button onclick="switchTab('entry')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> New Manifest
+          </button>
+        </div>
+      </div>
+
+      <!-- List of Saved Manifests -->
+      <div id="saved-manifests-list" class="grid grid-cols-1 gap-5">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: MASTER DIRECTORY (PAN & PARTY NAME + DRIVER & VEHICLE)         -->
+    <!-- ===================================================================== -->
+    <section id="view-master" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Left Card: PAN Number & Party Name Directory -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div class="bg-slate-800 text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-building-user text-emerald-400 text-lg"></i>
+              <div>
+                <h2 class="font-bold text-base">PAN Number &amp; Party Directory</h2>
+                <p class="text-xs text-slate-300">Used to verify Sender &amp; Receiver Names</p>
+              </div>
+            </div>
+            <span id="pan-count-badge" class="bg-slate-700 text-emerald-300 text-xs px-2.5 py-1 rounded-full font-semibold">0</span>
+          </div>
+
+          <form onsubmit="handleSavePanMaster(event)" class="p-5 bg-slate-50 border-b border-slate-200 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">PAN Number <span class="text-rose-500">*</span></label>
+                <input type="text" id="master-pan-input" required placeholder="e.g., 601234567"
+                  class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Party / Company Name <span class="text-rose-500">*</span></label>
+                <input type="text" id="master-party-input" required placeholder="e.g., Everest Traders Pvt. Ltd."
+                  class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus"></i> Save PAN &amp; Party Name
+            </button>
+          </form>
+
+          <div class="p-5 flex-1 overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2 px-3">PAN Number</th>
+                  <th class="py-2 px-3">Party Name</th>
+                  <th class="py-2 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="master-pan-table-body" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right Card: Driver Contact, Driver Name & Vehicle Number Directory -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div class="bg-slate-800 text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-truck-front text-indigo-400 text-lg"></i>
+              <div>
+                <h2 class="font-bold text-base">Driver &amp; Vehicle Directory</h2>
+                <p class="text-xs text-slate-300">Used to unlock Driver &amp; Vehicle via Contact No.</p>
+              </div>
+            </div>
+            <span id="driver-count-badge" class="bg-slate-700 text-indigo-300 text-xs px-2.5 py-1 rounded-full font-semibold">0</span>
+          </div>
+
+          <form onsubmit="handleSaveDriverMaster(event)" class="p-5 bg-slate-50 border-b border-slate-200 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Contact No. <span class="text-rose-500">*</span></label>
+                <input type="text" id="master-contact-input" required placeholder="e.g., 9845011223"
+                  class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Driver Name <span class="text-rose-500">*</span></label>
+                <input type="text" id="master-driver-input" required placeholder="e.g., Ramesh Yadav"
+                  class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Vehicle No. <span class="text-rose-500">*</span></label>
+                <input type="text" id="master-vehicle-input" required placeholder="e.g., Na 6 Kha 4521"
+                  class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus"></i> Save Driver &amp; Vehicle
+            </button>
+          </form>
+
+          <div class="p-5 flex-1 overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2 px-3">Contact No.</th>
+                  <th class="py-2 px-3">Driver Name</th>
+                  <th class="py-2 px-3">Vehicle No.</th>
+                  <th class="py-2 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="master-driver-table-body" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- QUICK ADD MODAL (Add PAN or Driver without leaving Entry Form)        -->
+  <!-- ===================================================================== -->
+  <div id="quick-master-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden reveal-animate">
+      <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="quick-modal-title" class="font-bold text-base">Quick Register</h3>
+        <button onclick="closeQuickMasterModal()" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Quick PAN Form -->
+      <form id="quick-pan-form" onsubmit="handleQuickPanSubmit(event)" class="hidden p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-700 mb-1">PAN Number <span class="text-rose-500">*</span></label>
+          <input type="text" id="quick-pan-number" required placeholder="e.g., 609876543"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Party / Company Name <span class="text-rose-500">*</span></label>
+          <input type="text" id="quick-party-name" required placeholder="e.g., Narayani Steel Industries"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeQuickMasterModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Save PAN</button>
+        </div>
+      </form>
+
+      <!-- Quick Driver Form -->
+      <form id="quick-driver-form" onsubmit="handleQuickDriverSubmit(event)" class="hidden p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Driver Contact Number <span class="text-rose-500">*</span></label>
+          <input type="text" id="quick-driver-contact" required placeholder="e.g., 9855012345"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Driver Full Name <span class="text-rose-500">*</span></label>
+          <input type="text" id="quick-driver-name" required placeholder="e.g., Suresh Thapa"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Vehicle Number <span class="text-rose-500">*</span></label>
+          <input type="text" id="quick-vehicle-number" required placeholder="e.g., Na 7 Kha 8899"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeQuickMasterModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Save &amp; Use</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SPECIALLY ARRANGED FORMAT & PRINT MODAL                               -->
+  <!-- ===================================================================== -->
+  <div id="print-modal-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs overflow-y-auto p-3 sm:p-6">
+    <div id="print-modal-container" class="bg-white rounded-2xl shadow-2xl max-w-6xl mx-auto overflow-hidden border border-slate-300">
+
+      <!-- Modal Action Header (Hidden when printing) -->
+      <div class="bg-slate-800 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-file-invoice text-indigo-400 text-lg"></i>
+          <span class="font-bold text-base">Formatted Consignment Manifest Preview</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button onclick="window.print()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm transition flex items-center gap-2 shadow">
+            <i class="fa-solid fa-print"></i> Print Manifest
+          </button>
+          <button onclick="closePrintModal()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-xl text-sm transition">
+            Close
+          </button>
+        </div>
+      </div>
+
+      <!-- SPECIALLY ARRANGED PRINTABLE SHEET -->
+      <div id="print-sheet-area" class="p-6 sm:p-8 bg-white text-slate-900">
+        <!-- Company / Document Header -->
+        <div class="border-b-2 border-slate-900 pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold uppercase tracking-wide text-slate-900">Goods Transport &amp; Consignment Manifest</h1>
+            <p class="text-xs text-slate-600 mt-0.5">Official Trip Challan / Bill Dispatch Sheet</p>
+          </div>
+          <div class="text-left sm:text-right text-xs space-y-1">
+            <div><span class="font-bold text-slate-600">Manifest ID:</span> <span id="print-manifest-id" class="font-mono font-bold text-slate-900"></span></div>
+            <div><span class="font-bold text-slate-600">Date:</span> <span id="print-manifest-date" class="font-semibold"></span></div>
+            <div>
+              <span class="font-bold text-slate-600">Status:</span>
+              <span id="print-manifest-status" class="px-2 py-0.5 rounded text-xs font-bold uppercase border"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP SECTION: Vehicle Number, Driver Name, Contact Number, Departure Location -->
+        <div class="mb-6">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Trip &amp; Vehicle Details</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 border-2 border-slate-800 rounded-lg overflow-hidden">
+            <div class="p-3 border-b sm:border-b-0 border-r border-slate-300 bg-slate-50">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Vehicle Number</div>
+              <div id="print-vehicle-no" class="text-base font-extrabold text-slate-900 mt-0.5 uppercase"></div>
+            </div>
+            <div class="p-3 border-b sm:border-b-0 sm:border-r border-slate-300">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Driver Name</div>
+              <div id="print-driver-name" class="text-base font-bold text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="p-3 border-r border-slate-300 bg-slate-50">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Contact Number</div>
+              <div id="print-contact-no" class="text-base font-bold text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="p-3">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Departure Location</div>
+              <div id="print-departure" class="text-base font-bold text-slate-900 mt-0.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM SECTION: All Consignments Ordered by Serial Number -->
+        <div class="mb-6">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Consignment Schedule (Ordered by S.N.)</div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse border-2 border-slate-800 text-xs">
+              <thead>
+                <tr class="bg-slate-800 text-white uppercase">
+                  <th class="border border-slate-600 px-2.5 py-2 text-center w-12">S.N.</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-center w-20">Type</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Bill / Chalani No.</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Goods Name</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-right">Qty</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-right">Amount (Rs.)</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Sender's Name (PAN)</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Receiver's Name (PAN)</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Remark</th>
+                  <th class="border border-slate-600 px-2.5 py-2 text-left">Destination Location</th>
+                </tr>
+              </thead>
+              <tbody id="print-consignments-tbody">
+                <!-- Populated dynamically ordered by S.N. -->
+              </tbody>
+              <tfoot>
+                <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-800">
+                  <td colspan="4" class="border border-slate-400 px-3 py-2 text-right uppercase">Grand Total:</td>
+                  <td id="print-total-qty" class="border border-slate-400 px-2.5 py-2 text-right">0</td>
+                  <td id="print-total-amt" class="border border-slate-400 px-2.5 py-2 text-right">0.00</td>
+                  <td colspan="4" class="border border-slate-400 px-3 py-2 text-left text-slate-500 font-normal">
+                    Total Consignments: <span id="print-total-count" class="font-bold text-slate-900">0</span>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Signature Footer for Printed Sheet -->
+        <div class="grid grid-cols-3 gap-6 pt-10 mt-6 text-xs text-slate-700">
+          <div class="text-center">
+            <div class="border-t border-slate-500 pt-1.5 w-40 mx-auto font-semibold">Prepared By / Dispatch Clerk</div>
+          </div>
+          <div class="text-center">
+            <div class="border-t border-slate-500 pt-1.5 w-40 mx-auto font-semibold">Driver's Signature</div>
+          </div>
+          <div class="text-center">
+            <div class="border-t border-slate-500 pt-1.5 w-40 mx-auto font-semibold">Authorized Stamp &amp; Sign</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    // Storage Keys
+    const STORAGE_KEYS = {
+      DRIVERS: 'translogix_drivers_v1',
+      PANS: 'translogix_pans_v1',
+      MANIFESTS: 'translogix_manifests_v1'
+    };
+
+    // Application State
+    let driversDirectory = [];
+    let panDirectory = [];
+    let savedManifests = [];
+    let currentRows = []; // Array of consignment row objects in Entry form
+    let editingManifestId = null; // Null when creating new; string ID when editing
+
+    // Default realistic sample data so user can test immediately
+    const DEFAULT_DRIVERS = [
+      { contact: '9845011223', driverName: 'Ramesh Yadav', vehicleNo: 'Na 6 Kha 4521' },
+      { contact: '9855022334', driverName: 'Suresh Thapa', vehicleNo: 'Na 7 Kha 8810' },
+      { contact: '9801199887', driverName: 'Bikash Gurung', vehicleNo: 'Ba 4 Kha 3019' }
+    ];
+
+    const DEFAULT_PANS = [
+      { pan: '601234567', partyName: 'Everest Hardware & Suppliers' },
+      { pan: '602345678', partyName: 'Narayani Trading House Pvt. Ltd.' },
+      { pan: '603456789', partyName: 'Bagmati Agro & Foods' },
+      { pan: '604567890', partyName: 'Kathmandu Mega Mart' }
+    ];
+
+    /**
+     * Initialize application on DOM load
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      renderMasterDirectories();
+      renderQuickHints();
+      resetEntryForm();
+      renderSavedManifests();
+    });
+
+    /**
+     * Load directories and saved manifests from localStorage (seed defaults if empty)
+     */
+    function loadFromStorage() {
+      try {
+        const storedDrivers = localStorage.getItem(STORAGE_KEYS.DRIVERS);
+        const storedPans = localStorage.getItem(STORAGE_KEYS.PANS);
+        const storedManifests = localStorage.getItem(STORAGE_KEYS.MANIFESTS);
+
+        driversDirectory = storedDrivers ? JSON.parse(storedDrivers) : [...DEFAULT_DRIVERS];
+        panDirectory = storedPans ? JSON.parse(storedPans) : [...DEFAULT_PANS];
+        savedManifests = storedManifests ? JSON.parse(storedManifests) : [];
+
+        // Save initial defaults if first visit
+        if (!storedDrivers) localStorage.setItem(STORAGE_KEYS.DRIVERS, JSON.stringify(driversDirectory));
+        if (!storedPans) localStorage.setItem(STORAGE_KEYS.PANS, JSON.stringify(panDirectory));
+      } catch (err) {
+        console.error('Error loading from localStorage:', err);
+        showToast('Could not load saved data from browser storage.', 'error');
+      }
+    }
+
+    function saveDriversToStorage() {
+      localStorage.setItem(STORAGE_KEYS.DRIVERS, JSON.stringify(driversDirectory));
+    }
+
+    function savePansToStorage() {
+      localStorage.setItem(STORAGE_KEYS.PANS, JSON.stringify(panDirectory));
+    }
+
+    function saveManifestsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.MANIFESTS, JSON.stringify(savedManifests));
+      updateSavedCountBadge();
+    }
+
+    function updateSavedCountBadge() {
+      const badge = document.getElementById('saved-count-badge');
+      if (badge) badge.textContent = savedManifests.length;
+    }
+
+    /**
+     * Custom Toast Notification (No alert/confirm)
+     */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium reveal-animate ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type] || icons.info} text-base"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * Navigation Tab Switcher
+     */
+    function switchTab(tabName) {
+      const tabs = ['entry', 'saved', 'master'];
+      tabs.forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          viewEl.classList.remove('hidden');
+          btnEl.classList.add('bg-indigo-600', 'text-white', 'shadow');
+          btnEl.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/60');
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+          btnEl.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700/60');
+        }
+      });
+
+      if (tabName === 'saved') {
+        renderSavedManifests();
+      } else if (tabName === 'master') {
+        renderMasterDirectories();
+      }
+    }
+
+    /**
+     * Render quick clickable sample hints on Entry Page for immediate usability
+     */
+    function renderQuickHints() {
+      const contactHintEl = document.getElementById('quick-contacts-hint');
+      const panHintEl = document.getElementById('quick-pans-hint');
+
+      if (contactHintEl) {
+        if (driversDirectory.length === 0) {
+          contactHintEl.innerHTML = `<span class="text-slate-400 italic">No saved contacts yet</span>`;
+        } else {
+          contactHintEl.innerHTML = `<span class="font-semibold text-indigo-800">Saved Contacts:</span> ` +
+            driversDirectory.slice(0, 4).map(d =>
+              `<button type="button" onclick="applyQuickContact('${escapeHtml(d.contact)}')" class="px-2 py-0.5 bg-white hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 rounded-md font-mono transition cursor-pointer" title="${escapeHtml(d.driverName)} (${escapeHtml(d.vehicleNo)})">${escapeHtml(d.contact)}</button>`
+            ).join('');
+        }
+      }
+
+      if (panHintEl) {
+        if (panDirectory.length === 0) {
+          panHintEl.innerHTML = `<span class="text-slate-400 italic">No saved PANs yet</span>`;
+        } else {
+          panHintEl.innerHTML = `<span class="font-semibold text-slate-700">Saved PANs:</span> ` +
+            panDirectory.slice(0, 4).map(p =>
+              `<span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-mono text-slate-700" title="${escapeHtml(p.partyName)}">${escapeHtml(p.pan)}</span>`
+            ).join('');
+        }
+      }
+    }
+
+    function applyQuickContact(contactNumber) {
+      const input = document.getElementById('entry-contact');
+      input.value = contactNumber;
+      handleContactLookup(contactNumber);
+    }
+
+    /**
+     * UPPER BLOCK LOGIC:
+     * Show Driver Name & Vehicle Number ONLY after entering the correct Contact Number
+     */
+    function handleContactLookup(rawVal) {
+      const cleaned = rawVal.trim();
+      const matchedDriver = driversDirectory.find(d => d.contact.trim() === cleaned);
+
+      const driverWrapper = document.getElementById('driver-name-wrapper');
+      const vehicleWrapper = document.getElementById('vehicle-no-wrapper');
+      const placeholder = document.getElementById('driver-locked-placeholder');
+      const driverInput = document.getElementById('entry-driver-name');
+      const vehicleInput = document.getElementById('entry-vehicle-no');
+      const statusIcon = document.getElementById('contact-status-icon');
+      const feedback = document.getElementById('contact-feedback');
+
+      if (matchedDriver) {
+        // Reveal Driver Name & Vehicle Number
+        driverInput.value = matchedDriver.driverName;
+        vehicleInput.value = matchedDriver.vehicleNo;
+
+        driverWrapper.classList.remove('hidden');
+        vehicleWrapper.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+
+        statusIcon.innerHTML = `<i class="fa-solid fa-lock-open text-emerald-600"></i>`;
+        feedback.textContent = 'Contact verified! Driver & Vehicle unlocked.';
+        feedback.className = 'text-xs mt-1 text-emerald-600 font-medium';
+      } else {
+        // Hide Driver Name & Vehicle Number
+        driverInput.value = '';
+        vehicleInput.value = '';
+
+        driverWrapper.classList.add('hidden');
+        vehicleWrapper.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+
+        statusIcon.innerHTML = `<i class="fa-solid fa-lock text-slate-400 text-xs"></i>`;
+        if (cleaned.length > 0) {
+          feedback.textContent = 'No matching driver found for this contact number.';
+          feedback.className = 'text-xs mt-1 text-rose-500';
+        } else {
+          feedback.textContent = 'Enter exact saved contact number to unlock driver details.';
+          feedback.className = 'text-xs mt-1 text-slate-500';
+        }
+      }
+    }
+
+    /**
+     * LOWER BLOCK LOGIC:
+     * Create a fresh consignment item object
+     */
+    function createEmptyConsignmentItem() {
+      return {
+        id: 'row_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+        type: 'चलानी', // Default selector option ('चलानी' or 'बिल')
+        billNo: '',
+        goodsName: '',
+        quantity: '',
+        amount: '',
+        senderPan: '',
+        senderName: '',
+        receiverPan: '',
+        receiverName: '',
+        remark: '',
+        destination: ''
+      };
+    }
+
+    function resetEntryForm() {
+      editingManifestId = null;
+      document.getElementById('edit-mode-banner').classList.add('hidden');
+      document.getElementById('save-manifest-btn-text').textContent = 'Save All Consignments';
+
+      document.getElementById('entry-contact').value = '';
+      document.getElementById('entry-departure').value = '';
+      handleContactLookup('');
+
+      currentRows = [createEmptyConsignmentItem()];
+      renderConsignmentRows();
+    }
+
+    function addConsignmentRow() {
+      currentRows.push(createEmptyConsignmentItem());
+      renderConsignmentRows();
+      showToast(`Added Consignment S.N. ${currentRows.length}`, 'info');
+    }
+
+    function removeConsignmentRow(index) {
+      if (currentRows.length <= 1) {
+        showToast('At least one consignment row is required.', 'error');
+        return;
+      }
+      currentRows.splice(index, 1);
+      renderConsignmentRows();
+    }
+
+    /**
+     * Render all dynamic consignment rows in the Lower Block
+     */
+    function renderConsignmentRows() {
+      const container = document.getElementById('consignment-rows-container');
+      container.innerHTML = '';
+
+      currentRows.forEach((row, index) => {
+        const sn = index + 1;
+        // Re-verify PAN matches against current directory
+        const matchedSender = panDirectory.find(p => p.pan.toUpperCase() === (row.senderPan || '').trim().toUpperCase());
+        const matchedReceiver = panDirectory.find(p => p.pan.toUpperCase() === (row.receiverPan || '').trim().toUpperCase());
+
+        row.senderName = matchedSender ? matchedSender.partyName : '';
+        row.receiverName = matchedReceiver ? matchedReceiver.partyName : '';
+
+        const card = document.createElement('div');
+        card.className = 'border border-slate-200 rounded-2xl bg-slate-50/60 p-4 sm:p-5 shadow-xs hover:border-indigo-200 transition relative';
+
+        card.innerHTML = `
+          <!-- Row Header with S.N. and Remove Button -->
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="bg-slate-800 text-white text-xs font-bold px-3 py-1 rounded-lg">S.N. #${sn}</span>
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Consignment Entry</span>
+            </div>
+            ${currentRows.length > 1 ? `
+              <button type="button" onclick="removeConsignmentRow(${index})"
+                class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                <i class="fa-solid fa-trash-can"></i> Remove
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Grid of Inputs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+            <!-- Type Selector ('चलानी' and 'बिल') -->
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Type (प्रकार) <span class="text-rose-500">*</span></label>
+              <select onchange="updateRowField(${index}, 'type', this.value)"
+                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold text-indigo-900 focus:ring-2 focus:ring-indigo-500">
+                <option value="चलानी" ${row.type === 'चलानी' ? 'selected' : ''}>चलानी (Chalani)</option>
+                <option value="बिल" ${row.type === 'बिल' ? 'selected' : ''}>बिल (Bill)</option>
+              </select>
+            </div>
+
+            <!-- Bill No. -->
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Bill / Chalani No. <span class="text-rose-500">*</span></label>
+              <input type="text" value="${escapeHtml(row.billNo)}"
+                oninput="updateRowField(${index}, 'billNo', this.value)"
+                placeholder="e.g., CH-1042"
+                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Goods Name -->
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Goods Name <span class="text-rose-500">*</span></label>
+              <input type="text" value="${escapeHtml(row.goodsName)}"
+                oninput="updateRowField(${index}, 'goodsName', this.value)"
+                placeholder="e.g., TMT Iron Rods / Rice Bags"
+                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Quantity & Amount Split -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Quantity <span class="text-rose-500">*</span></label>
+                <input type="number" min="0" step="any" value="${escapeHtml(row.quantity)}"
+                  oninput="updateRowField(${index}, 'quantity', this.value)"
+                  placeholder="Qty"
+                  class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Amount (Rs.) <span class="text-rose-500">*</span></label>
+                <input type="number" min="0" step="any" value="${escapeHtml(row.amount)}"
+                  oninput="updateRowField(${index}, 'amount', this.value)"
+                  placeholder="0.00"
+                  class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <!-- Sender's PAN & Revealed Sender's Name -->
+            <div class="sm:col-span-2 bg-white p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                  Sender's PAN Number <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <input type="text" value="${escapeHtml(row.senderPan)}"
+                    oninput="handleRowPanLookup(${index}, 'sender', this.value)"
+                    placeholder="Enter Sender PAN (e.g., 601234567)"
+                    class="w-full pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+                  <span id="sender-pan-icon-${index}" class="absolute inset-y-0 right-0 pr-3 flex items-center">
+                    ${matchedSender
+                      ? '<i class="fa-solid fa-circle-check text-emerald-600"></i>'
+                      : '<i class="fa-solid fa-lock text-slate-400 text-xs"></i>'}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Sender's Name (Shown ONLY after entering correct PAN) -->
+              <div id="sender-name-box-${index}" class="${matchedSender ? 'reveal-animate' : 'hidden'}">
+                <label class="block text-[11px] font-bold uppercase text-emerald-700 mb-0.5">
+                  <i class="fa-solid fa-building-circle-check mr-1"></i> Sender's Name
+                </label>
+                <input type="text" id="sender-name-display-${index}" readonly value="${escapeHtml(row.senderName)}"
+                  class="w-full px-3 py-2 bg-emerald-50 border border-emerald-300 text-emerald-950 font-bold rounded-lg text-sm cursor-not-allowed" />
+              </div>
+              <p id="sender-pan-hint-${index}" class="text-[11px] ${matchedSender ? 'hidden' : 'text-slate-400'}">
+                Sender's Name will appear once a registered PAN is entered.
+              </p>
+            </div>
+
+            <!-- Receiver's PAN & Revealed Receiver's Name -->
+            <div class="sm:col-span-2 bg-white p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">
+                  Receiver's PAN Number <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <input type="text" value="${escapeHtml(row.receiverPan)}"
+                    oninput="handleRowPanLookup(${index}, 'receiver', this.value)"
+                    placeholder="Enter Receiver PAN (e.g., 602345678)"
+                    class="w-full pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm uppercase font-semibold focus:ring-2 focus:ring-indigo-500" />
+                  <span id="receiver-pan-icon-${index}" class="absolute inset-y-0 right-0 pr-3 flex items-center">
+                    ${matchedReceiver
+                      ? '<i class="fa-solid fa-circle-check text-emerald-600"></i>'
+                      : '<i class="fa-solid fa-lock text-slate-400 text-xs"></i>'}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Receiver's Name (Shown ONLY after entering correct PAN) -->
+              <div id="receiver-name-box-${index}" class="${matchedReceiver ? 'reveal-animate' : 'hidden'}">
+                <label class="block text-[11px] font-bold uppercase text-emerald-700 mb-0.5">
+                  <i class="fa-solid fa-building-circle-check mr-1"></i> Receiver's Name
+                </label>
+                <input type="text" id="receiver-name-display-${index}" readonly value="${escapeHtml(row.receiverName)}"
+                  class="w-full px-3 py-2 bg-emerald-50 border border-emerald-300 text-emerald-950 font-bold rounded-lg text-sm cursor-not-allowed" />
+              </div>
+              <p id="receiver-pan-hint-${index}" class="text-[11px] ${matchedReceiver ? 'hidden' : 'text-slate-400'}">
+                Receiver's Name will appear once a registered PAN is entered.
+              </p>
+            </div>
+
+            <!-- Remark Section -->
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Remark</label>
+              <input type="text" value="${escapeHtml(row.remark)}"
+                oninput="updateRowField(${index}, 'remark', this.value)"
+                placeholder="Any handling note, fragile info, freight terms..."
+                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Destination Location (Right after Remark) -->
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Destination Location <span class="text-rose-500">*</span></label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-indigo-500">
+                  <i class="fa-solid fa-map-pin"></i>
+                </span>
+                <input type="text" value="${escapeHtml(row.destination)}"
+                  oninput="updateRowField(${index}, 'destination', this.value)"
+                  placeholder="e.g., Kathmandu / Pokhara / Butwal"
+                  class="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+
+      updateEntrySummary();
+    }
+
+    /**
+     * Update simple text/number fields without losing input focus
+     */
+    function updateRowField(index, field, value) {
+      if (!currentRows[index]) return;
+      currentRows[index][field] = value;
+      if (field === 'amount' || field === 'quantity') {
+        updateEntrySummary();
+      }
+    }
+
+    /**
+     * Handle live PAN lookup for Sender or Receiver without full re-render
+     */
+    function handleRowPanLookup(index, role, rawPan) {
+      const cleanedPan = rawPan.trim().toUpperCase();
+      if (role === 'sender') {
+        currentRows[index].senderPan = rawPan;
+      } else {
+        currentRows[index].receiverPan = rawPan;
+      }
+
+      const matched = panDirectory.find(p => p.pan.trim().toUpperCase() === cleanedPan);
+
+      const boxEl = document.getElementById(`${role}-name-box-${index}`);
+      const displayInput = document.getElementById(`${role}-name-display-${index}`);
+      const hintEl = document.getElementById(`${role}-pan-hint-${index}`);
+      const iconEl = document.getElementById(`${role}-pan-icon-${index}`);
+
+      if (matched) {
+        if (role === 'sender') currentRows[index].senderName = matched.partyName;
+        else currentRows[index].receiverName = matched.partyName;
+
+        displayInput.value = matched.partyName;
+        boxEl.classList.remove('hidden');
+        boxEl.classList.add('reveal-animate');
+        hintEl.classList.add('hidden');
+        iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i>`;
+      } else {
+        if (role === 'sender') currentRows[index].senderName = '';
+        else currentRows[index].receiverName = '';
+
+        displayInput.value = '';
+        boxEl.classList.add('hidden');
+        hintEl.classList.remove('hidden');
+        iconEl.innerHTML = `<i class="fa-solid fa-lock text-slate-400 text-xs"></i>`;
+      }
+    }
+
+    function updateEntrySummary() {
+      document.getElementById('summary-total-items').textContent = currentRows.length;
+      const totalAmt = currentRows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+      document.getElementById('summary-total-amount').textContent = `Rs. ${totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    /**
+     * SAVE MANIFEST (Creates new or Updates existing when in Edit mode)
+     */
+    function saveCurrentManifest() {
+      const contact = document.getElementById('entry-contact').value.trim();
+      const driverName = document.getElementById('entry-driver-name').value.trim();
+      const vehicleNo = document.getElementById('entry-vehicle-no').value.trim();
+      const departure = document.getElementById('entry-departure').value.trim();
+
+      // Validate Upper Block
+      if (!contact || !driverName || !vehicleNo) {
+        showToast('Please enter a valid registered Contact Number to unlock Driver & Vehicle details.', 'error');
+        document.getElementById('entry-contact').focus();
+        return;
+      }
+      if (!departure) {
+        showToast('Please enter the Departure Location.', 'error');
+        document.getElementById('entry-departure').focus();
+        return;
+      }
+
+      // Validate Lower Block Rows
+      for (let i = 0; i < currentRows.length; i++) {
+        const r = currentRows[i];
+        const sn = i + 1;
+        if (!r.billNo.trim()) {
+          showToast(`S.N. #${sn}: Please enter Bill / Chalani Number.`, 'error');
+          return;
+        }
+        if (!r.goodsName.trim()) {
+          showToast(`S.N. #${sn}: Please enter Goods Name.`, 'error');
+          return;
+        }
+        if (!r.quantity || Number(r.quantity) <= 0) {
+          showToast(`S.N. #${sn}: Please enter a valid Quantity.`, 'error');
+          return;
+        }
+        if (r.amount === '' || Number(r.amount) < 0) {
+          showToast(`S.N. #${sn}: Please enter Amount.`, 'error');
+          return;
+        }
+        if (!r.senderName) {
+          showToast(`S.N. #${sn}: Enter a valid registered Sender PAN Number.`, 'error');
+          return;
+        }
+        if (!r.receiverName) {
+          showToast(`S.N. #${sn}: Enter a valid registered Receiver PAN Number.`, 'error');
+          return;
+        }
+        if (!r.destination.trim()) {
+          showToast(`S.N. #${sn}: Please enter Destination Location.`, 'error');
+          return;
+        }
+      }
+
+      // Prepare clean consignment items with explicit S.N.
+      const formattedItems = currentRows.map((r, idx) => ({
+        sn: idx + 1,
+        type: r.type,
+        billNo: r.billNo.trim(),
+        goodsName: r.goodsName.trim(),
+        quantity: parseFloat(r.quantity),
+        amount: parseFloat(r.amount),
+        senderPan: r.senderPan.trim().toUpperCase(),
+        senderName: r.senderName,
+        receiverPan: r.receiverPan.trim().toUpperCase(),
+        receiverName: r.receiverName,
+        remark: r.remark.trim(),
+        destination: r.destination.trim()
+      }));
+
+      if (editingManifestId) {
+        // Update existing manifest
+        const idx = savedManifests.findIndex(m => m.id === editingManifestId);
+        if (idx !== -1) {
+          savedManifests[idx] = {
+            ...savedManifests[idx],
+            contact,
+            driverName,
+            vehicleNo,
+            departure,
+            consignments: formattedItems,
+            updatedAt: new Date().toLocaleString()
+          };
+          saveManifestsToStorage();
+          showToast('Saved manifest updated successfully!', 'success');
+        }
+      } else {
+        // Create new manifest record
+        const newManifest = {
+          id: 'MNF-' + Date.now().toString().slice(-6),
+          createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+          contact,
+          driverName,
+          vehicleNo,
+          departure,
+          status: 'Running', // Default status ('Running' or 'Delivered')
+          consignments: formattedItems
+        };
+        savedManifests.unshift(newManifest);
+        saveManifestsToStorage();
+        showToast(`Manifest ${newManifest.id} saved with ${formattedItems.length} consignment(s)!`, 'success');
+      }
+
+      resetEntryForm();
+      switchTab('saved');
+    }
+
+    /**
+     * SECOND PAGE: RENDER SAVED MANIFESTS
+     */
+    function renderSavedManifests() {
+      updateSavedCountBadge();
+      const container = document.getElementById('saved-manifests-list');
+      const filterVal = document.getElementById('filter-status').value;
+
+      const filtered = savedManifests.filter(m => filterVal === 'ALL' || m.status === filterVal);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center">
+            <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+              <i class="fa-solid fa-box-open"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800">No Saved Consignment Manifests Found</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">Create your first trip manifest with multiple consignments in the Consignment Entry tab.</p>
+            <button onclick="switchTab('entry')" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition">
+              <i class="fa-solid fa-plus mr-1.5"></i> Create Consignment Manifest
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(manifest => {
+        const totalQty = manifest.consignments.reduce((s, c) => s + (Number(c.quantity) || 0), 0);
+        const totalAmt = manifest.consignments.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+        const isDelivered = manifest.status === 'Delivered';
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition">
+            <!-- Top Strip: Vehicle, Driver, Contact, Departure & Status Selector -->
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+                <div>
+                  <span class="text-[11px] font-bold uppercase text-slate-400 block">Manifest ID</span>
+                  <span class="font-mono font-bold text-indigo-700 text-sm">${escapeHtml(manifest.id)}</span>
+                </div>
+                <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                <div>
+                  <span class="text-[11px] font-bold uppercase text-slate-400 block">Vehicle No.</span>
+                  <span class="font-extrabold text-slate-900 text-sm uppercase"><i class="fa-solid fa-truck text-slate-500 mr-1"></i>${escapeHtml(manifest.vehicleNo)}</span>
+                </div>
+                <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                <div>
+                  <span class="text-[11px] font-bold uppercase text-slate-400 block">Driver &amp; Contact</span>
+                  <span class="font-semibold text-slate-800 text-sm">${escapeHtml(manifest.driverName)} <span class="text-slate-500 font-normal">(${escapeHtml(manifest.contact)})</span></span>
+                </div>
+                <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                <div>
+                  <span class="text-[11px] font-bold uppercase text-slate-400 block">Departure</span>
+                  <span class="font-semibold text-slate-800 text-sm"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${escapeHtml(manifest.departure)}</span>
+                </div>
+              </div>
+
+              <!-- Status Selector & Action Buttons -->
+              <div class="flex flex-wrap items-center gap-2.5">
+                <!-- Running / Delivered Selector -->
+                <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
+                  <span class="w-2.5 h-2.5 rounded-full ${isDelivered ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}"></span>
+                  <select onchange="updateManifestStatus('${manifest.id}', this.value)"
+                    aria-label="Trip Status"
+                    class="text-xs font-bold uppercase bg-transparent focus:outline-none cursor-pointer ${isDelivered ? 'text-emerald-700' : 'text-amber-700'}">
+                    <option value="Running" ${manifest.status === 'Running' ? 'selected' : ''}>Running</option>
+                    <option value="Delivered" ${manifest.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                  </select>
+                </div>
+
+                <!-- Edit Button (for mistake clearance) -->
+                <button onclick="editSavedManifest('${manifest.id}')"
+                  class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-pen-to-square"></i> Edit
+                </button>
+
+                <!-- Specially Arranged Format & Print Button -->
+                <button onclick="openFormattedSheet('${manifest.id}')"
+                  class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-file-invoice"></i> View Format &amp; Print
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact Consignments Table Preview -->
+            <div class="p-4 sm:p-5 overflow-x-auto custom-scrollbar">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                    <th class="py-2 px-2.5">S.N.</th>
+                    <th class="py-2 px-2.5">Type</th>
+                    <th class="py-2 px-2.5">Bill No.</th>
+                    <th class="py-2 px-2.5">Goods</th>
+                    <th class="py-2 px-2.5 text-right">Qty</th>
+                    <th class="py-2 px-2.5 text-right">Amount</th>
+                    <th class="py-2 px-2.5">Sender</th>
+                    <th class="py-2 px-2.5">Receiver</th>
+                    <th class="py-2 px-2.5">Remark</th>
+                    <th class="py-2 px-2.5">Destination</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${manifest.consignments.map(c => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2 px-2.5 font-bold text-slate-700">${c.sn}</td>
+                      <td class="py-2 px-2.5">
+                        <span class="px-2 py-0.5 rounded font-bold ${c.type === 'बिल' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700'}">
+                          ${escapeHtml(c.type)}
+                        </span>
+                      </td>
+                      <td class="py-2 px-2.5 font-mono font-semibold">${escapeHtml(c.billNo)}</td>
+                      <td class="py-2 px-2.5 font-medium text-slate-900">${escapeHtml(c.goodsName)}</td>
+                      <td class="py-2 px-2.5 text-right font-semibold">${c.quantity}</td>
+                      <td class="py-2 px-2.5 text-right font-semibold">Rs. ${Number(c.amount).toLocaleString('en-IN')}</td>
+                      <td class="py-2 px-2.5 text-slate-700">${escapeHtml(c.senderName)}</td>
+                      <td class="py-2 px-2.5 text-slate-700">${escapeHtml(c.receiverName)}</td>
+                      <td class="py-2 px-2.5 text-slate-500 italic">${escapeHtml(c.remark || '-')}</td>
+                      <td class="py-2 px-2.5 font-semibold text-indigo-700">${escapeHtml(c.destination)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+              <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500">
+                <span>Date: <strong>${escapeHtml(manifest.createdAt)}</strong></span>
+                <span>Total Items: <strong class="text-slate-800">${manifest.consignments.length}</strong> | Total Qty: <strong class="text-slate-800">${totalQty}</strong> | Total Amount: <strong class="text-emerald-700">Rs. ${totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Update status ('Running' or 'Delivered') on a saved manifest
+     */
+    function updateManifestStatus(manifestId, newStatus) {
+      const idx = savedManifests.findIndex(m => m.id === manifestId);
+      if (idx !== -1) {
+        savedManifests[idx].status = newStatus;
+        saveManifestsToStorage();
+        renderSavedManifests();
+        showToast(`Manifest ${manifestId} marked as ${newStatus}.`, 'success');
+      }
+    }
+
+    /**
+     * EDIT SAVED MANIFEST FOR MISTAKE CLEARANCE
+     */
+    function editSavedManifest(manifestId) {
+      const manifest = savedManifests.find(m => m.id === manifestId);
+      if (!manifest) return;
+
+      editingManifestId = manifest.id;
+
+      // Switch to entry tab
+      switchTab('entry');
+
+      // Show Edit Mode banner
+      document.getElementById('edit-mode-banner').classList.remove('hidden');
+      document.getElementById('editing-manifest-label').textContent = `${manifest.id} (${manifest.vehicleNo})`;
+      document.getElementById('save-manifest-btn-text').textContent = 'Update Saved Manifest';
+
+      // Populate Upper Block
+      document.getElementById('entry-contact').value = manifest.contact;
+      handleContactLookup(manifest.contact);
+      document.getElementById('entry-departure').value = manifest.departure;
+
+      // Populate Lower Block Rows
+      currentRows = manifest.consignments.map(c => ({
+        id: 'row_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        type: c.type,
+        billNo: c.billNo,
+        goodsName: c.goodsName,
+        quantity: c.quantity,
+        amount: c.amount,
+        senderPan: c.senderPan,
+        senderName: c.senderName,
+        receiverPan: c.receiverPan,
+        receiverName: c.receiverName,
+        remark: c.remark || '',
+        destination: c.destination
+      }));
+
+      renderConsignmentRows();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Loaded ${manifest.id} into editor for mistake clearance.`, 'info');
+    }
+
+    function cancelEditMode() {
+      resetEntryForm();
+      showToast('Edit cancelled. Ready for new manifest entry.', 'info');
+    }
+
+    /**
+     * SPECIALLY ARRANGED FORMAT & PRINT MODAL
+     * Top section: Vehicle Number, Driver Name, Contact Number, Departure Location
+     * Bottom section: All consignments ordered by Serial Number (S.N.)
+     */
+    function openFormattedSheet(manifestId) {
+      const manifest = savedManifests.find(m => m.id === manifestId);
+      if (!manifest) return;
+
+      // Populate Top Section
+      document.getElementById('print-manifest-id').textContent = manifest.id;
+      document.getElementById('print-manifest-date').textContent = manifest.createdAt;
+
+      const statusBadge = document.getElementById('print-manifest-status');
+      statusBadge.textContent = manifest.status;
+      if (manifest.status === 'Delivered') {
+        statusBadge.className = 'px-2 py-0.5 rounded text-xs font-bold uppercase border border-emerald-600 text-emerald-700 bg-emerald-50';
+      } else {
+        statusBadge.className = 'px-2 py-0.5 rounded text-xs font-bold uppercase border border-amber-600 text-amber-700 bg-amber-50';
+      }
+
+      document.getElementById('print-vehicle-no').textContent = manifest.vehicleNo;
+      document.getElementById('print-driver-name').textContent = manifest.driverName;
+      document.getElementById('print-contact-no').textContent = manifest.contact;
+      document.getElementById('print-departure').textContent = manifest.departure;
+
+      // Sort consignments strictly by Serial Number (S.N.)
+      const sortedConsignments = [...manifest.consignments].sort((a, b) => a.sn - b.sn);
+
+      const tbody = document.getElementById('print-consignments-tbody');
+      tbody.innerHTML = sortedConsignments.map((c, idx) => `
+        <tr class="${idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}">
+          <td class="border border-slate-400 px-2.5 py-2 text-center font-bold">${c.sn}</td>
+          <td class="border border-slate-400 px-2.5 py-2 text-center font-bold">${escapeHtml(c.type)}</td>
+          <td class="border border-slate-400 px-2.5 py-2 font-mono font-semibold">${escapeHtml(c.billNo)}</td>
+          <td class="border border-slate-400 px-2.5 py-2 font-semibold">${escapeHtml(c.goodsName)}</td>
+          <td class="border border-slate-400 px-2.5 py-2 text-right font-semibold">${c.quantity}</td>
+          <td class="border border-slate-400 px-2.5 py-2 text-right font-semibold">${Number(c.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="border border-slate-400 px-2.5 py-2">
+            <div class="font-semibold text-slate-900">${escapeHtml(c.senderName)}</div>
+            <div class="text-[10px] text-slate-500 font-mono">PAN: ${escapeHtml(c.senderPan)}</div>
+          </td>
+          <td class="border border-slate-400 px-2.5 py-2">
+            <div class="font-semibold text-slate-900">${escapeHtml(c.receiverName)}</div>
+            <div class="text-[10px] text-slate-500 font-mono">PAN: ${escapeHtml(c.receiverPan)}</div>
+          </td>
+          <td class="border border-slate-400 px-2.5 py-2 text-slate-700">${escapeHtml(c.remark || '-')}</td>
+          <td class="border border-slate-400 px-2.5 py-2 font-bold text-slate-900">${escapeHtml(c.destination)}</td>
+        </tr>
+      `).join('');
+
+      const totalQty = sortedConsignments.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+      const totalAmt = sortedConsignments.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+
+      document.getElementById('print-total-qty').textContent = totalQty;
+      document.getElementById('print-total-amt').textContent = `Rs. ${totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('print-total-count').textContent = sortedConsignments.length;
+
+      document.getElementById('print-modal-overlay').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('print-modal-overlay').classList.add('hidden');
+    }
+
+    /**
+     * MASTER DIRECTORY MANAGEMENT (PAN + PARTY & DRIVER + VEHICLE)
+     */
+    function renderMasterDirectories() {
+      // PAN Table
+      const panTbody = document.getElementById('master-pan-table-body');
+      document.getElementById('pan-count-badge').textContent = panDirectory.length;
+
+      if (panDirectory.length === 0) {
+        panTbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400 text-xs">No PAN records saved yet.</td></tr>`;
+      } else {
+        panTbody.innerHTML = panDirectory.map((item, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono font-bold text-indigo-700">${escapeHtml(item.pan)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(item.partyName)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="deletePanRecord(${idx})" class="text-rose-500 hover:text-rose-700 p-1" title="Delete PAN">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Driver Table
+      const driverTbody = document.getElementById('master-driver-table-body');
+      document.getElementById('driver-count-badge').textContent = driversDirectory.length;
+
+      if (driversDirectory.length === 0) {
+        driverTbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 text-xs">No Driver records saved yet.</td></tr>`;
+      } else {
+        driverTbody.innerHTML = driversDirectory.map((item, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${escapeHtml(item.contact)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(item.driverName)}</td>
+            <td class="py-2.5 px-3 font-bold uppercase text-indigo-700">${escapeHtml(item.vehicleNo)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="deleteDriverRecord(${idx})" class="text-rose-500 hover:text-rose-700 p-1" title="Delete Driver">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      renderQuickHints();
+    }
+
+    function handleSavePanMaster(e) {
+      e.preventDefault();
+      const panInput = document.getElementById('master-pan-input');
+      const partyInput = document.getElementById('master-party-input');
+
+      const pan = panInput.value.trim().toUpperCase();
+      const partyName = partyInput.value.trim();
+      if (!pan || !partyName) return;
+
+      upsertPanRecord(pan, partyName);
+      panInput.value = '';
+      partyInput.value = '';
+    }
+
+    function upsertPanRecord(pan, partyName) {
+      const existingIdx = panDirectory.findIndex(p => p.pan.toUpperCase() === pan.toUpperCase());
+      if (existingIdx !== -1) {
+        panDirectory[existingIdx].partyName = partyName;
+        showToast(`Updated Party Name for PAN ${pan}.`, 'success');
+      } else {
+        panDirectory.unshift({ pan, partyName });
+        showToast(`Saved PAN ${pan} (${partyName}).`, 'success');
+      }
+      savePansToStorage();
+      renderMasterDirectories();
+      renderConsignmentRows();
+    }
+
+    function deletePanRecord(index) {
+      const removed = panDirectory.splice(index, 1)[0];
+      savePansToStorage();
+      renderMasterDirectories();
+      renderConsignmentRows();
+      showToast(`Removed PAN ${removed.pan}.`, 'info');
+    }
+
+    function handleSaveDriverMaster(e) {
+      e.preventDefault();
+      const contactInput = document.getElementById('master-contact-input');
+      const driverInput = document.getElementById('master-driver-input');
+      const vehicleInput = document.getElementById('master-vehicle-input');
+
+      const contact = contactInput.value.trim();
+      const driverName = driverInput.value.trim();
+      const vehicleNo = vehicleInput.value.trim().toUpperCase();
+      if (!contact || !driverName || !vehicleNo) return;
+
+      upsertDriverRecord(contact, driverName, vehicleNo);
+      contactInput.value = '';
+      driverInput.value = '';
+      vehicleInput.value = '';
+    }
+
+    function upsertDriverRecord(contact, driverName, vehicleNo) {
+      const existingIdx = driversDirectory.findIndex(d => d.contact.trim() === contact.trim());
+      if (existingIdx !== -1) {
+        driversDirectory[existingIdx] = { contact, driverName, vehicleNo };
+        showToast(`Updated driver record for ${contact}.`, 'success');
+      } else {
+        driversDirectory.unshift({ contact, driverName, vehicleNo });
+        showToast(`Saved Driver ${driverName} (${vehicleNo}).`, 'success');
+      }
+      saveDriversToStorage();
+      renderMasterDirectories();
+    }
+
+    function deleteDriverRecord(index) {
+      const removed = driversDirectory.splice(index, 1)[0];
+      saveDriversToStorage();
+      renderMasterDirectories();
+      showToast(`Removed driver ${removed.driverName}.`, 'info');
+    }
+
+    /**
+     * QUICK ADD MODAL HANDLERS (From Consignment Entry Page)
+     */
+    function openQuickMasterModal(type) {
+      const modal = document.getElementById('quick-master-modal');
+      const panForm = document.getElementById('quick-pan-form');
+      const driverForm = document.getElementById('quick-driver-form');
+      const title = document.getElementById('quick-modal-title');
+
+      modal.classList.remove('hidden');
+      if (type === 'pan') {
+        title.textContent = 'Register New PAN & Party Name';
+        panForm.classList.remove('hidden');
+        driverForm.classList.add('hidden');
+        document.getElementById('quick-pan-number').focus();
+      } else {
+        title.textContent = 'Register New Driver & Vehicle';
+        driverForm.classList.remove('hidden');
+        panForm.classList.add('hidden');
+        document.getElementById('quick-driver-contact').focus();
+      }
+    }
+
+    function closeQuickMasterModal() {
+      document.getElementById('quick-master-modal').classList.add('hidden');
+    }
+
+    function handleQuickPanSubmit(e) {
+      e.preventDefault();
+      const pan = document.getElementById('quick-pan-number').value.trim().toUpperCase();
+      const partyName = document.getElementById('quick-party-name').value.trim();
+      if (!pan || !partyName) return;
+
+      upsertPanRecord(pan, partyName);
+      document.getElementById('quick-pan-number').value = '';
+      document.getElementById('quick-party-name').value = '';
+      closeQuickMasterModal();
+    }
+
+    function handleQuickDriverSubmit(e) {
+      e.preventDefault();
+      const contact = document.getElementById('quick-driver-contact').value.trim();
+      const driverName = document.getElementById('quick-driver-name').value.trim();
+      const vehicleNo = document.getElementById('quick-vehicle-number').value.trim().toUpperCase();
+      if (!contact || !driverName || !vehicleNo) return;
+
+      upsertDriverRecord(contact, driverName, vehicleNo);
+      document.getElementById('quick-driver-contact').value = '';
+      document.getElementById('quick-driver-name').value = '';
+      document.getElementById('quick-vehicle-number').value = '';
+      closeQuickMasterModal();
+
+      // Automatically apply the newly registered contact number to the entry form
+      applyQuickContact(contact);
+    }
+
+    /**
+     * HTML Escaping Utility
+     */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
